@@ -19,6 +19,7 @@
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
+      position: relative;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background-color: var(--bg);
       color: var(--text);
@@ -27,8 +28,40 @@
       align-items: center;
       justify-content: center;
       padding: 24px;
+      overflow-x: hidden;
     }
+
+    /* =========================================================
+       DIMMED BACKGROUND IMAGE
+       Replace "background.png" with your file name or image URL.
+       Adjust opacity between 0.0 (invisible) and 1.0 (full brightness).
+       Remove "image-rendering: pixelated;" if using non-pixel art.
+       ========================================================= */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background-image: url("background.png");
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      opacity: 0.35;
+      image-rendering: pixelated;
+    }
+
+    #particles-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1; /* Change to 3 to let particles fall in front of the card */
+      pointer-events: none;
+    }
+
     .container {
+      position: relative;
+      z-index: 2;
       width: 100%;
       max-width: 460px;
       background: var(--card);
@@ -109,6 +142,8 @@
   </style>
 </head>
 <body>
+  <canvas id="particles-canvas" aria-hidden="true"></canvas>
+
   <main class="container">
     <h1>Artwork Credits</h1>
     <p class="subtitle" id="subtitle"></p>
@@ -142,6 +177,24 @@
           postUrl: "https://www.pixiv.net/en/artworks/72112261"
         }
       ]
+    };
+
+    // =========================================================
+    // FALLING EFFECT SETTINGS
+    // mode: "snow" | "pixel-snow" | "petals" | "stars" | "text" | "image"
+    // =========================================================
+    const PARTICLES = {
+      enabled: true,
+      mode: "snow",        // Switch falling effect here
+      count: 65,           // Recommended: 30 to 90 for smooth performance
+      speed: 1.0,          // Fall speed multiplier
+      wind: 0.25,          // Horizontal drift (0 = straight down)
+      colour: "#ffffff",   // e.g. "#ffffff" (snow), "#ffb7c5" (petals), "#ffe066" (stars)
+      opacity: 0.75,       // Maximum opacity (0.0 to 1.0)
+      minSize: 2,          // Minimum radius/scale in px
+      maxSize: 5,          // Maximum radius/scale in px
+      symbol: "❄",         // Used when mode is "text" (e.g. "❄", "🌸", "✨", "♥")
+      imageUrl: ""         // Used when mode is "image" (e.g. "heart.png")
     };
     // =========================================================
 
@@ -196,6 +249,150 @@
 
       listEl.appendChild(card);
     });
+
+    // =========================================================
+    // PARTICLE ENGINE (NO EDITS NEEDED BELOW)
+    // =========================================================
+    (function initParticles() {
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (!PARTICLES.enabled || reducedMotion) return;
+
+      const canvas = document.getElementById("particles-canvas");
+      const ctx = canvas.getContext("2d");
+      let width = 0;
+      let height = 0;
+      let particles = [];
+      let animationId = null;
+      let lastTime = performance.now();
+
+      let sprite = null;
+      if (PARTICLES.mode === "image" && PARTICLES.imageUrl) {
+        sprite = new Image();
+        sprite.src = PARTICLES.imageUrl;
+      }
+
+      function resizeCanvas() {
+        const dpr = window.devicePixelRatio || 1;
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function createParticle(randomY) {
+        const size = PARTICLES.minSize + Math.random() * (PARTICLES.maxSize - PARTICLES.minSize);
+        return {
+          x: Math.random() * width,
+          y: randomY ? Math.random() * height : -20,
+          size: size,
+          vy: (0.4 + Math.random() * 1.1) * PARTICLES.speed,
+          swaySpeed: 0.008 + Math.random() * 0.02,
+          swayAmp: 0.25 + Math.random() * 0.75,
+          phase: Math.random() * Math.PI * 2,
+          angle: Math.random() * Math.PI * 2,
+          spin: (Math.random() - 0.5) * 0.04,
+          alpha: (0.35 + Math.random() * 0.65) * PARTICLES.opacity
+        };
+      }
+
+      function drawStar(x, y, radius) {
+        ctx.beginPath();
+        for (let i = 0; i < 4; i++) {
+          const outerAngle = (i * Math.PI) / 2;
+          const innerAngle = outerAngle + Math.PI / 4;
+          const ox = x + Math.cos(outerAngle) * radius * 1.6;
+          const oy = y + Math.sin(outerAngle) * radius * 1.6;
+          const ix = x + Math.cos(innerAngle) * radius * 0.45;
+          const iy = y + Math.sin(innerAngle) * radius * 0.45;
+          if (i === 0) ctx.moveTo(ox, oy);
+          else ctx.lineTo(ox, oy);
+          ctx.lineTo(ix, iy);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function drawParticle(p) {
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = PARTICLES.colour;
+
+        if (PARTICLES.mode === "snow") {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (PARTICLES.mode === "pixel-snow") {
+          const s = Math.max(2, Math.round(p.size * 1.8));
+          ctx.fillRect(Math.round(p.x), Math.round(p.y), s, s);
+        } else if (PARTICLES.mode === "petals") {
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.angle);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.size * 1.6, p.size * 0.75, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (PARTICLES.mode === "stars") {
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.angle);
+          drawStar(0, 0, p.size);
+        } else if (PARTICLES.mode === "text") {
+          ctx.font = `${Math.round(p.size * 4)}px sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(PARTICLES.symbol, p.x, p.y);
+        } else if (PARTICLES.mode === "image" && sprite && sprite.complete && sprite.naturalWidth > 0) {
+          const s = p.size * 4;
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.angle);
+          ctx.drawImage(sprite, -s / 2, -s / 2, s, s);
+        }
+
+        ctx.restore();
+      }
+
+      function frame(now) {
+        const dt = Math.min((now - lastTime) / 16.67, 3);
+        lastTime = now;
+
+        ctx.clearRect(0, 0, width, height);
+
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          p.phase += p.swaySpeed * dt;
+          p.angle += p.spin * dt;
+          p.y += p.vy * dt;
+          p.x += (Math.sin(p.phase) * p.swayAmp + PARTICLES.wind) * dt;
+
+          if (p.y > height + 24) {
+            particles[i] = createParticle(false);
+          } else if (p.x > width + 24) {
+            p.x = -24;
+          } else if (p.x < -24) {
+            p.x = width + 24;
+          }
+
+          drawParticle(particles[i]);
+        }
+
+        animationId = requestAnimationFrame(frame);
+      }
+
+      resizeCanvas();
+      particles = Array.from({ length: PARTICLES.count }, () => createParticle(true));
+      window.addEventListener("resize", resizeCanvas);
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          cancelAnimationFrame(animationId);
+          animationId = null;
+        } else if (!animationId) {
+          lastTime = performance.now();
+          animationId = requestAnimationFrame(frame);
+        }
+      });
+
+      animationId = requestAnimationFrame(frame);
+    })();
   </script>
 </body>
 </html>
