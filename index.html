@@ -179,9 +179,10 @@
         {
           slot: "Page Background",
           artist: "mARIO",
+          creditPrefix: "Wallpaper by",
           profileBtnLabel: "Creator Profile",
           profileUrl: "https://steamcommunity.com/profiles/76561198871692156",
-          postUrl: "https://images.steamusercontent.com/ugc/11964253116792349685/78E60746A2A2A8C556539B1DE16851CCF847E80A/?imw=637&imh=358&ima=fit&impolicy=Letterbox&imcolor=%23000000&letterbox=true"
+          postUrl: "https://images.steamusercontent.com/ugc/11964253116792349685/78E60746A2A2A8C556539B1DE16851CCF847E80A/?imw=5000&imh=5000&ima=fit&impolicy=Letterbox&imcolor=%23000000&letterbox=false"
         }
       ]
     };
@@ -221,7 +222,7 @@
 
       const artist = document.createElement("div");
       artist.className = "artist";
-      artist.textContent = `Art by ${item.artist}`;
+      artist.textContent = `${item.creditPrefix || "Art by"} ${item.artist}`;
       card.appendChild(artist);
 
       const profileLink = (item.profileUrl || "").trim();
